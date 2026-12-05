@@ -1,0 +1,28 @@
+name: Build IPA
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Config
+        run: |
+          cp .env.example .env
+          sed -i '' "s|^TELEGRAM_API_ID=.*|TELEGRAM_API_ID=${{ secrets.TELEGRAM_API_ID }}|" .env
+          sed -i '' "s|^TELEGRAM_API_HASH=.*|TELEGRAM_API_HASH=${{ secrets.TELEGRAM_API_HASH }}|" .env
+          ./Scripts/generate-local-config.sh
+      - name: Build
+        run: |
+          xcodebuild -project Telisten.xcodeproj -scheme Telisten-iOS \
+            -configuration Release -sdk iphoneos -derivedDataPath build \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r Telisten.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telisten-unsigned
+          path: Telisten.ipa
